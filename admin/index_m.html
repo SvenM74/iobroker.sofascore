@@ -1,18 +1,77 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../../lib/css/materialize.css"><script src="../../lib/js/jquery-3.2.1.min.js"></script><script src="../../lib/js/materialize.js"></script><script src="../../js/adapter-settings.js"></script><style>body{padding:18px}.panel{max-width:950px}.rowline{padding:9px;border-bottom:1px solid #ddd;display:flex;align-items:center;justify-content:space-between;gap:12px}.muted{color:#777}select{display:block}button{cursor:pointer;margin:4px}.error{color:#c62828}</style></head><body><div class="panel"><h5>Sofascore · Vereinsauswahl</h5><p>Land → Liga → Verein auswählen. Mehrere Vereine aus verschiedenen Ligen sind möglich.</p><div class="row"><div class="col s12 m4"><label>Land</label><select id="country"><option value="">Laden …</option></select></div><div class="col s12 m4"><label>Liga</label><select id="league"><option value="">Land auswählen</option></select></div><div class="col s12 m4"><label>Verein</label><select id="team"><option value="">Liga auswählen</option></select></div></div><button id="add" class="btn">Verein hinzufügen</button><button id="addLeague" class="btn blue">Gesamte Liga hinzufügen</button><p id="status" class="muted"></p><h6>Meine Ligen</h6><div id="chosenLeagues"></div><h6>Meine Vereine</h6><div id="chosen"></div><div class="row"><div class="input-field col s12 m4"><input id="pollMinutes" type="number" min="5" max="1440"><label class="active" for="pollMinutes">Aktualisierung (Minuten)</label></div></div><p class="muted">Tabellen werden für die Ligen ausgewählter Vereine automatisch geladen. API nicht offiziell, Änderungen möglich.</p></div><script>
-'use strict';let chosen=[],chosenLeagues=[],countries=[],leagues=[],teams=[];
-const $id=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function status(s,err=false){$id('status').textContent=s;$id('status').className=err?'error':'muted';}
-function fill(id,items,placeholder){$id(id).innerHTML='<option value="">'+esc(placeholder)+'</option>'+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');}
-function request(command,message){return new Promise((resolve,reject)=>{if(typeof sendTo!=='function')return reject(Error('ioBroker Admin sendTo unavailable'));sendTo(null,command,message,result=>{if(result?.error)reject(Error(result.error));else resolve(result||[]);});});}
-function render(){const div=$id('chosen');div.innerHTML=chosen.length?chosen.map((t,i)=>'<div class="rowline"><span><b>'+esc(t.name)+'</b><br><small>'+esc(t.country)+' / '+esc(t.league)+'</small></span><button class="btn-small red" data-remove="'+i+'">Entfernen</button></div>').join(''):'<p class="muted">Noch keine Vereine ausgewählt.</p>';div.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{chosen.splice(Number(b.dataset.remove),1);render();changed();}));}
-function renderLeagues(){const div=$id('chosenLeagues');div.innerHTML=chosenLeagues.length?chosenLeagues.map((l,i)=>'<div class="rowline"><span><b>'+esc(l.name)+'</b><br><small>'+esc(l.country)+'</small></span><button class="btn-small red" data-remove-league="'+i+'">Entfernen</button></div>').join(''):'<p class="muted">Keine kompletten Ligen ausgewählt.</p>';div.querySelectorAll('[data-remove-league]').forEach(b=>b.addEventListener('click',()=>{chosenLeagues.splice(Number(b.dataset.removeLeague),1);renderLeagues();changed();}));}
-$id('addLeague').addEventListener('click',()=>{const c=countries.find(x=>String(x.id)===$id('country').value);const l=leagues.find(x=>String(x.id)===$id('league').value);if(!c||!l)return;if(chosenLeagues.some(x=>String(x.id)===String(l.id))){status('Liga bereits ausgewählt');return;}chosenLeagues.push({id:l.id,name:l.name,country:c.name});renderLeagues();changed();status('Liga hinzugefügt');});
-function changed(){if(typeof onChange==='function')onChange();}
-async function loadCountries(){try{status('Länder werden geladen …');countries=await request('countries',{});fill('country',countries,'Land auswählen');status(countries.length+' Länder geladen');}catch(e){status('Länder konnten nicht geladen werden: '+e.message,true);}}
-$id('country').addEventListener('change',async()=>{fill('league',[],'Laden …');fill('team',[],'Liga auswählen');const id=$id('country').value;if(!id)return;try{leagues=await request('leagues',{countryId:id});fill('league',leagues,'Liga auswählen');status(leagues.length+' Ligen geladen');}catch(e){status(e.message,true);}});
-$id('league').addEventListener('change',async()=>{fill('team',[],'Laden …');const id=$id('league').value;if(!id)return;try{teams=await request('teams',{leagueId:id});fill('team',teams,'Verein auswählen');status(teams.length+' Vereine geladen');}catch(e){status('Vereine konnten nicht geladen werden: '+e.message,true);}});
-$id('add').addEventListener('click',()=>{const t=teams.find(x=>String(x.id)===$id('team').value);const c=countries.find(x=>String(x.id)===$id('country').value);const l=leagues.find(x=>String(x.id)===$id('league').value);if(!t||!c||!l)return;if(chosen.some(x=>String(x.id)===String(t.id))){status('Verein bereits ausgewählt');return;}chosen.push({id:t.id,name:t.name,country:c.name,league:l.name,leagueId:l.id});render();changed();status('Verein hinzugefügt');});
-$id('pollMinutes').addEventListener('input',changed);
-function load(settings,onChangeCallback){window.onChange=onChangeCallback;chosen=Array.isArray(settings.teams)?settings.teams.slice():[];chosenLeagues=Array.isArray(settings.leagues)?settings.leagues.slice():[];$id('pollMinutes').value=settings.pollMinutes||15;render();renderLeagues();loadCountries();onChangeCallback(false);}
-function save(callback){const minutes=Math.max(5,Math.min(1440,Number($id('pollMinutes').value)||15));callback({teams:chosen,leagues:chosenLeagues,pollMinutes:minutes});}
-</script></body></html>
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../lib/css/materialize.css">
+<script src="../../lib/js/jquery-3.2.1.min.js"></script>
+<script src="../../lib/js/materialize.js"></script>
+<script src="../../js/adapter-settings.js"></script>
+<style>
+:root{color-scheme:light dark;--sf-bg:#fff;--sf-panel:#f5f7fa;--sf-text:#1e293b;--sf-muted:#526173;--sf-border:#cbd5e1;--sf-input:#fff;--sf-accent:#1464b4;--sf-danger:#b42318}
+@media(prefers-color-scheme:dark){:root{--sf-bg:#1d2027;--sf-panel:#292e37;--sf-text:#f3f5f9;--sf-muted:#b8c2d0;--sf-border:#505b6b;--sf-input:#262b34;--sf-accent:#80bcff;--sf-danger:#ff9a94}}
+body.sf-dark,html.sf-dark{--sf-bg:#1d2027;--sf-panel:#292e37;--sf-text:#f3f5f9;--sf-muted:#b8c2d0;--sf-border:#505b6b;--sf-input:#262b34;--sf-accent:#80bcff;--sf-danger:#ff9a94}
+body.sf-light,html.sf-light{--sf-bg:#fff;--sf-panel:#f5f7fa;--sf-text:#1e293b;--sf-muted:#526173;--sf-border:#cbd5e1;--sf-input:#fff;--sf-accent:#1464b4;--sf-danger:#b42318}
+html,body{background:var(--sf-bg)!important;color:var(--sf-text)!important;margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.sf-wrap{max-width:1060px;margin:0 auto;padding:24px}
+h4,h5,h6,p,label{color:var(--sf-text)!important}
+h4{font-size:1.55rem;font-weight:650;margin:0 0 6px}
+h5{font-size:1.1rem;font-weight:650;margin:22px 0 12px}
+.sf-muted,.sf-help{color:var(--sf-muted)!important}
+.sf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+.sf-field label{display:block;font-weight:600;margin-bottom:6px;color:var(--sf-text)!important;font-size:14px}
+.sf-field select,.sf-field input{display:block!important;box-sizing:border-box!important;width:100%!important;height:42px!important;min-height:42px!important;padding:8px 12px!important;background:var(--sf-input)!important;color:var(--sf-text)!important;border:1px solid var(--sf-border)!important;border-radius:8px!important;font:inherit!important}
+.sf-field select option{background:var(--sf-input);color:var(--sf-text)}
+.sf-field select:disabled{opacity:.55}
+.sf-actions{display:flex;flex-wrap:wrap;gap:10px}
+.sf-btn{border:1px solid var(--sf-accent);background:var(--sf-accent);color:var(--sf-bg);border-radius:8px;padding:10px 15px;cursor:pointer;font:inherit;font-weight:600}
+.sf-btn.sf-outline{background:transparent;color:var(--sf-accent)}
+.sf-btn:disabled{opacity:.5;cursor:not-allowed}
+.sf-panel{background:var(--sf-panel);border:1px solid var(--sf-border);border-radius:12px;padding:16px;margin-top:16px}
+.sf-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--sf-border);padding:10px 0}
+.sf-row:last-child{border-bottom:0}
+.sf-remove{border:1px solid var(--sf-border);border-radius:6px;padding:6px 10px;background:transparent;color:var(--sf-danger);cursor:pointer}
+.sf-status{min-height:24px;margin:12px 0;color:var(--sf-muted);overflow-wrap:anywhere}
+.sf-status.error{color:var(--sf-danger)}
+.sf-name{font-weight:600}.sf-help{font-size:13px}
+@media(max-width:750px){.sf-grid{grid-template-columns:1fr}.sf-wrap{padding:14px}}
+</style>
+</head>
+<body>
+<main class="sf-wrap">
+<h4>Sofascore · Fußball-Datenquellen</h4>
+<p class="sf-muted">Land, Liga und Verein auswählen. Mehrere Vereine aus verschiedenen Ligen und ganze Ligen lassen sich kombinieren.</p>
+<div class="sf-grid">
+<div class="sf-field"><label for="country">1. Land</label><select id="country"><option value="">Länder laden …</option></select></div>
+<div class="sf-field"><label for="league">2. Liga</label><select id="league" disabled><option value="">Land auswählen</option></select></div>
+<div class="sf-field"><label for="team">3. Verein</label><select id="team" disabled><option value="">Liga auswählen</option></select></div>
+</div>
+<div class="sf-actions"><button type="button" class="sf-btn" id="addTeam" disabled>Verein hinzufügen</button><button type="button" class="sf-btn sf-outline" id="addLeague" disabled>Gesamte Liga hinzufügen</button><button type="button" class="sf-btn sf-outline" id="reload">Länder neu laden</button></div>
+<div id="status" class="sf-status" role="status" aria-live="polite"></div>
+<section class="sf-panel"><h5>Abonnierte Ligen</h5><div id="chosenLeagues"></div></section>
+<section class="sf-panel"><h5>Abonnierte Vereine</h5><div id="chosenTeams"></div></section>
+<section class="sf-panel"><div class="sf-field" style="max-width:250px"><label for="pollMinutes">Aktualisierung (Minuten)</label><input id="pollMinutes" type="number" min="5" max="1440" step="1" value="15"></div><p class="sf-help">Mindestens 5 Minuten. Die Sofascore-Schnittstelle ist inoffiziell und kann sich ändern.</p></section>
+</main>
+<script>
+'use strict';
+let countries=[],leagues=[],teams=[],chosenTeams=[],chosenLeagues=[],changeHandler=null,reqSeq=0;
+const el=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function status(message,error=false){el('status').textContent=message;el('status').className='sf-status'+(error?' error':'');}
+function fill(id,items,placeholder){const select=el(id);select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');select.disabled=items.length===0;updateButtons();}
+function updateButtons(){el('addTeam').disabled=!el('team').value;el('addLeague').disabled=!el('league').value;}
+function changed(){if(typeof changeHandler==='function')changeHandler();}
+function request(command,message){return new Promise((resolve,reject)=>{if(typeof sendTo!=='function')return reject(Error('ioBroker Admin-Nachrichtenkanal nicht verfügbar'));const instanceId=typeof instance!=='undefined'&&instance!==null?instance:null;const timeout=setTimeout(()=>reject(Error('Zeitüberschreitung: '+command+' (20 Sekunden)')),20000);try{sendTo(instanceId,command,message,response=>{clearTimeout(timeout);if(response?.error)reject(Error(response.error));else if(!Array.isArray(response))reject(Error('Unerwartete API-Antwort'));else resolve(response);});}catch(e){clearTimeout(timeout);reject(e);}});}
+function row(item,index,type){return '<div class="sf-row"><div><div class="sf-name">'+esc(item.name)+'</div><div class="sf-help">'+esc(item.country||'')+(item.league?' · '+esc(item.league):'')+'</div></div><button type="button" class="sf-remove" data-kind="'+type+'" data-index="'+index+'">Entfernen</button></div>';}
+function render(){el('chosenTeams').innerHTML=chosenTeams.length?chosenTeams.map((x,i)=>row(x,i,'team')).join(''):'<p class="sf-help">Noch keine Vereine ausgewählt.</p>';el('chosenLeagues').innerHTML=chosenLeagues.length?chosenLeagues.map((x,i)=>row(x,i,'league')).join(''):'<p class="sf-help">Noch keine Ligen ausgewählt.</p>';document.querySelectorAll('.sf-remove').forEach(button=>button.onclick=()=>{const items=button.dataset.kind==='team'?chosenTeams:chosenLeagues;items.splice(Number(button.dataset.index),1);render();changed();});}
+async function loadCountries(){const seq=++reqSeq;fill('country',[],'Länder laden …');fill('league',[],'Land auswählen');fill('team',[],'Liga auswählen');status('Länder werden von Sofascore geladen …');try{const result=await request('countries',{});if(seq!==reqSeq)return;countries=result;fill('country',countries,'Land auswählen');status(countries.length+' Länder/Kategorien verfügbar');}catch(e){if(seq===reqSeq){fill('country',[],'Laden fehlgeschlagen');status('Länder konnten nicht geladen werden: '+e.message,true);}}}
+el('country').onchange=async()=>{const seq=++reqSeq;fill('league',[],'Ligen laden …');fill('team',[],'Liga auswählen');leagues=[];teams=[];const id=Number(el('country').value);if(!id)return;status('Ligen werden geladen …');try{const result=await request('leagues',{countryId:id});if(seq!==reqSeq)return;leagues=result;fill('league',leagues,'Liga auswählen');status(leagues.length+' Ligen verfügbar');}catch(e){if(seq===reqSeq)status('Ligen konnten nicht geladen werden: '+e.message,true);}};
+el('league').onchange=async()=>{const seq=++reqSeq;fill('team',[],'Vereine laden …');teams=[];const id=Number(el('league').value);updateButtons();if(!id)return;status('Vereine werden geladen …');try{const result=await request('teams',{leagueId:id});if(seq!==reqSeq)return;teams=result;fill('team',teams,'Verein auswählen');status(teams.length+' Vereine verfügbar');}catch(e){if(seq===reqSeq)status('Vereine konnten nicht geladen werden: '+e.message,true);}};
+el('team').onchange=updateButtons;
+el('addTeam').onclick=()=>{const t=teams.find(x=>String(x.id)===el('team').value),l=leagues.find(x=>String(x.id)===el('league').value),c=countries.find(x=>String(x.id)===el('country').value);if(!t||!l||!c)return;if(chosenTeams.some(x=>String(x.id)===String(t.id))){status('Verein ist bereits ausgewählt');return;}chosenTeams.push({id:t.id,name:t.name,country:c.name,league:l.name,leagueId:l.id});render();changed();status('Verein hinzugefügt');};
+el('addLeague').onclick=()=>{const l=leagues.find(x=>String(x.id)===el('league').value),c=countries.find(x=>String(x.id)===el('country').value);if(!l||!c)return;if(chosenLeagues.some(x=>String(x.id)===String(l.id))){status('Liga ist bereits ausgewählt');return;}chosenLeagues.push({id:l.id,name:l.name,country:c.name});render();changed();status('Liga hinzugefügt');};
+el('reload').onclick=loadCountries;el('pollMinutes').oninput=changed;
+function load(settings,onChangeCallback){changeHandler=onChangeCallback;chosenTeams=Array.isArray(settings.teams)?settings.teams.slice():[];chosenLeagues=Array.isArray(settings.leagues)?settings.leagues.slice():[];el('pollMinutes').value=settings.pollMinutes||15;render();loadCountries();onChangeCallback(false);}
+function save(callback){callback({teams:chosenTeams,leagues:chosenLeagues,pollMinutes:Math.max(5,Math.min(1440,Number(el('pollMinutes').value)||15))});}
+</script>
+</body></html>
