@@ -1,0 +1,43 @@
+{
+  "common": {
+    "name": "sofascore",
+    "titleLang": {
+      "en": "Sofascore (unofficial)",
+      "de": "Sofascore (inoffiziell)"
+    },
+    "version": "0.1.0",
+    "desc": {
+      "en": "Football clubs, matches and standings",
+      "de": "Fußballvereine, Spiele und Tabellen"
+    },
+    "authors": [
+      "Community"
+    ],
+    "license": "MIT",
+    "platform": "Javascript/Node.js",
+    "mode": "daemon",
+    "type": "sport",
+    "connectionType": "cloud",
+    "dataSource": "poll",
+    "enabled": true,
+    "compact": true,
+    "materialize": true,
+    "messagebox": true,
+    "loglevel": "info",
+    "adminUI": {
+      "config": "materialize"
+    },
+    "dependencies": [
+      {
+        "js-controller": ">=5.0.0"
+      }
+    ]
+  },
+  "native": {
+    "teams": [],
+    "pollMinutes": 15,
+    "leagues": []
+  },
+  "objects": [],
+  "instanceObjects": []
+}
