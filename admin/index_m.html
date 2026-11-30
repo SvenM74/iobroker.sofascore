@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="../../lib/css/materialize.css">
 <script src="../../lib/js/jquery-3.2.1.min.js"></script>
 <script src="../../lib/js/materialize.js"></script>
+<script src="../../lib/js/socket.io.js"></script>
 <script src="../../js/adapter-settings.js"></script>
 <style>
 :root{color-scheme:light dark;--sf-bg:#fff;--sf-panel:#f5f7fa;--sf-text:#1e293b;--sf-muted:#526173;--sf-border:#cbd5e1;--sf-input:#fff;--sf-accent:#1464b4;--sf-danger:#b42318}
@@ -61,7 +62,7 @@ function status(message,error=false){el('status').textContent=message;el('status
 function fill(id,items,placeholder){const select=el(id);select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');select.disabled=items.length===0;updateButtons();}
 function updateButtons(){el('addTeam').disabled=!el('team').value;el('addLeague').disabled=!el('league').value;}
 function changed(){if(typeof changeHandler==='function')changeHandler();}
-function request(command,message){return new Promise((resolve,reject)=>{if(typeof sendTo!=='function')return reject(Error('ioBroker Admin-Nachrichtenkanal nicht verfügbar'));const instanceId=(typeof instance!=='undefined'&&instance!==null)?(String(instance).includes('.')?String(instance):'sofascore.'+instance):'sofascore.0';const timeout=setTimeout(()=>reject(Error('Zeitüberschreitung: '+command+' (20 Sekunden)')),20000);try{sendTo(instanceId,command,message,response=>{clearTimeout(timeout);if(response?.error)reject(Error(response.error));else if(!Array.isArray(response))reject(Error('Unerwartete API-Antwort'));else resolve(response);});}catch(e){clearTimeout(timeout);reject(e);}});}
+function request(command,message){return new Promise((resolve,reject)=>{if(typeof socket==='undefined'||!socket){return reject(Error('ioBroker-Socket nicht verbunden. Admin-Seite neu öffnen.'));}if(typeof sendTo!=='function')return reject(Error('ioBroker Admin-Nachrichtenkanal nicht verfügbar'));const instanceId=(typeof instance!=='undefined'&&instance!==null)?(String(instance).includes('.')?String(instance):'sofascore.'+instance):'sofascore.0';const timeout=setTimeout(()=>reject(Error('Zeitüberschreitung: '+command+' (20 Sekunden)')),20000);try{sendTo(instanceId,command,message,response=>{clearTimeout(timeout);if(response?.error)reject(Error(response.error));else if(!Array.isArray(response))reject(Error('Unerwartete API-Antwort'));else resolve(response);});}catch(e){clearTimeout(timeout);reject(e);}});}
 function row(item,index,type){return '<div class="sf-row"><div><div class="sf-name">'+esc(item.name)+'</div><div class="sf-help">'+esc(item.country||'')+(item.league?' · '+esc(item.league):'')+'</div></div><button type="button" class="sf-remove" data-kind="'+type+'" data-index="'+index+'">Entfernen</button></div>';}
 function render(){el('chosenTeams').innerHTML=chosenTeams.length?chosenTeams.map((x,i)=>row(x,i,'team')).join(''):'<p class="sf-help">Noch keine Vereine ausgewählt.</p>';el('chosenLeagues').innerHTML=chosenLeagues.length?chosenLeagues.map((x,i)=>row(x,i,'league')).join(''):'<p class="sf-help">Noch keine Ligen ausgewählt.</p>';document.querySelectorAll('.sf-remove').forEach(button=>button.onclick=()=>{const items=button.dataset.kind==='team'?chosenTeams:chosenLeagues;items.splice(Number(button.dataset.index),1);render();changed();});}
 async function loadCountries(){const seq=++reqSeq;fill('country',[],'Länder laden …');fill('league',[],'Land auswählen');fill('team',[],'Liga auswählen');status('Länder werden von Sofascore geladen …');try{const result=await request('countries',{});if(seq!==reqSeq)return;countries=result;fill('country',countries,'Land auswählen');status(countries.length+' Länder/Kategorien verfügbar');}catch(e){if(seq===reqSeq){fill('country',[],'Laden fehlgeschlagen');status('Länder konnten nicht geladen werden: '+e.message,true);}}}
@@ -72,7 +73,7 @@ el('addTeam').onclick=()=>{const t=teams.find(x=>String(x.id)===el('team').value
 el('addLeague').onclick=()=>{const l=leagues.find(x=>String(x.id)===el('league').value),c=countries.find(x=>String(x.id)===el('country').value);if(!l||!c)return;if(chosenLeagues.some(x=>String(x.id)===String(l.id))){status('Liga ist bereits ausgewählt');return;}chosenLeagues.push({id:l.id,name:l.name,country:c.name});render();changed();status('Liga hinzugefügt');};
 el('reload').onclick=loadCountries;el('pollMinutes').oninput=changed;
 function load(settings,onChangeCallback){settings=settings||{};changeHandler=onChangeCallback;chosenTeams=Array.isArray(settings.teams)?settings.teams.slice():[];chosenLeagues=Array.isArray(settings.leagues)?settings.leagues.slice():[];el('pollMinutes').value=settings.pollMinutes||15;render();loadCountries();if(typeof onChangeCallback==='function')onChangeCallback(false);}
-window.addEventListener('DOMContentLoaded',()=>{render();loadCountries();});
+window.addEventListener('DOMContentLoaded',()=>{render();status('Warte auf ioBroker-Verbindung …');});
 function save(callback){callback({teams:chosenTeams,leagues:chosenLeagues,pollMinutes:Math.max(5,Math.min(1440,Number(el('pollMinutes').value)||15))});}
 </script>
 </body></html>
